@@ -29,11 +29,14 @@ PlasmoidItem {
     readonly property int itemGap: 1
     readonly property color indicatorColor: Plasmoid.configuration.overrideIndicatorColor
         ? Plasmoid.configuration.indicatorColor : Kirigami.Theme.highlightColor
-    readonly property int pinnedVisibleSlots: Math.max(4, Plasmoid.configuration.pinnedSlots)
+    readonly property int pinnedVisibleSlots: Plasmoid.configuration.autoResizeStack
+        ? Math.max(1, Math.min(12, pinnedStackOrder().length,
+            Math.floor((Screen.width - menuButton.width - divider.width - 2 * iconSlot) / (iconSlot + itemGap))))
+        : Math.max(4, Plasmoid.configuration.pinnedSlots)
     readonly property int runningVisibleSlots: Math.max(1, Math.min(6, visibleRunningCount()))
     readonly property int compactWidth: menuButton.width + pinnedVisibleSlots * (iconSlot + itemGap)
         + divider.width + runningVisibleSlots * (iconSlot + itemGap) + 3 * barRow.spacing
-    readonly property int menuColumns: pinnedVisibleSlots
+    readonly property int menuColumns: Math.max(4, pinnedVisibleSlots)
     readonly property int previewCellWidth: 196
     readonly property int previewCellHeight: 139
     readonly property int previewInset: 4
@@ -179,9 +182,9 @@ PlasmoidItem {
         pinnedFlick.contentX = 0
     }
 
-    function wheelPinned(delta) {
+    function wheelPinned(delta, scrollIcons) {
         if (!delta) return
-        if (Plasmoid.configuration.stackCount > 1) {
+        if (Plasmoid.configuration.stackCount > 1 && !scrollIcons) {
             const now = Date.now()
             if (now - lastStackWheelAt < 260 || stackSwitch.running) return
             lastStackWheelAt = now
@@ -781,7 +784,7 @@ PlasmoidItem {
                 acceptedButtons: Qt.NoButton
                 onWheel: wheel => {
                     bar.wheelPinned(wheel.angleDelta.y || wheel.angleDelta.x
-                        || wheel.pixelDelta.y || wheel.pixelDelta.x)
+                        || wheel.pixelDelta.y || wheel.pixelDelta.x, wheel.modifiers & Qt.ShiftModifier)
                     wheel.accepted = true
                 }
             }
@@ -885,7 +888,7 @@ PlasmoidItem {
 
         mainItem: Item {
             width: Math.min(Screen.width * 0.8,
-                pinnedFlick.width + 2 * (menuButton.width + barRow.spacing))
+                bar.menuColumns * (bar.iconSlot + bar.itemGap) + 2 * (menuButton.width + barRow.spacing))
             height: Math.min(500, Screen.height * 0.66)
             focus: true
             Keys.onEscapePressed: appDialog.visible = false
@@ -935,7 +938,7 @@ PlasmoidItem {
                     GridView {
                         id: appsGrid
                         x: (appDialog.mainItem.width - width) / 2 - 8
-                        width: pinnedFlick.width
+                        width: bar.menuColumns * (bar.iconSlot + bar.itemGap)
                         height: parent.height
                         model: searchedApplications
                         clip: true

@@ -17,6 +17,8 @@ KCMUtils.SimpleKCM {
     property var cfg_iconPaddingDefault
     property alias cfg_pinnedSlots: pinnedSlots.value
     property var cfg_pinnedSlotsDefault
+    property alias cfg_autoResizeStack: autoResizeStack.checked
+    property var cfg_autoResizeStackDefault
     property alias cfg_stackCount: stackCount.value
     property var cfg_stackCountDefault
     property alias cfg_showStackCounter: showStackCounter.checked
@@ -75,12 +77,24 @@ KCMUtils.SimpleKCM {
                 Layout.minimumWidth: 42
             }
         }
+        QQC2.CheckBox {
+            id: autoResizeStack
+            Kirigami.FormData.label: "Larghezza stack:"
+            text: "Ridimensiona automaticamente in base alle app fissate"
+        }
         QQC2.SpinBox {
             id: pinnedSlots
-            Kirigami.FormData.label: "App per stack:"
+            Kirigami.FormData.label: "App visibili per stack:"
+            enabled: !autoResizeStack.checked
             from: 4
             to: 12
             editable: true
+        }
+        QQC2.Label {
+            visible: autoResizeStack.checked
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: "Lo stack si adatta alle app fissate, fino a 12 icone e allo spazio disponibile sullo schermo. Per scorrere le icone con più stack, usa Maiusc e la rotella."
         }
         QQC2.SpinBox {
             id: stackCount

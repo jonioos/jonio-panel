@@ -118,7 +118,7 @@ Item {
         onWheel: wheel => {
             if (button.pinned) {
                 button.taskbar.wheelPinned(wheel.angleDelta.y || wheel.angleDelta.x
-                    || wheel.pixelDelta.y || wheel.pixelDelta.x)
+                    || wheel.pixelDelta.y || wheel.pixelDelta.x, wheel.modifiers & Qt.ShiftModifier)
                 wheel.accepted = true
             } else {
                 wheel.accepted = false

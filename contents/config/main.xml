@@ -12,6 +12,7 @@
     <entry name="iconSize" type="Int"><default>32</default><min>20</min><max>48</max></entry>
     <entry name="iconPadding" type="Int"><default>4</default><min>0</min><max>20</max></entry>
     <entry name="pinnedSlots" type="Int"><default>4</default><min>4</min><max>12</max></entry>
+    <entry name="autoResizeStack" type="Bool"><default>true</default></entry>
     <entry name="stackCount" type="Int"><default>1</default><min>1</min><max>8</max></entry>
     <entry name="showStackCounter" type="Bool"><default>false</default></entry>
     <entry name="stackAssignments" type="String"><default>{}</default></entry>
