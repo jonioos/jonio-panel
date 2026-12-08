@@ -9,6 +9,7 @@
       <default>applications:org.kde.dolphin.desktop,applications:systemsettings.desktop,applications:org.kde.kate.desktop</default>
     </entry>
     <entry name="fillPanel" type="Bool"><default>true</default></entry>
+    <entry name="showApplicationsButton" type="Bool"><default>true</default></entry>
     <entry name="iconSize" type="Int"><default>32</default><min>20</min><max>48</max></entry>
     <entry name="iconPadding" type="Int"><default>4</default><min>0</min><max>20</max></entry>
     <entry name="pinnedSlots" type="Int"><default>4</default><min>4</min><max>12</max></entry>

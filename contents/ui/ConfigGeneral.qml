@@ -11,6 +11,8 @@ KCMUtils.SimpleKCM {
     property var cfg_launchersDefault
     property alias cfg_fillPanel: fillPanel.checked
     property var cfg_fillPanelDefault
+    property alias cfg_showApplicationsButton: showApplicationsButton.checked
+    property var cfg_showApplicationsButtonDefault
     property alias cfg_iconSize: iconSize.value
     property var cfg_iconSizeDefault
     property alias cfg_iconPadding: iconPadding.value
@@ -51,6 +53,11 @@ KCMUtils.SimpleKCM {
             id: fillPanel
             Kirigami.FormData.label: "Aspetto:"
             text: "Estendi in tutto lo spazio libero del pannello"
+        }
+        QQC2.CheckBox {
+            id: showApplicationsButton
+            Kirigami.FormData.label: "Menu applicazioni:"
+            text: "Mostra la freccia per aprire e fissare applicazioni"
         }
         QQC2.SpinBox {
             id: iconSize
@@ -107,7 +114,7 @@ KCMUtils.SimpleKCM {
             id: showStackCounter
             Kirigami.FormData.label: "Contatore stack:"
             text: "Mostra il numero dello stack sulla freccia"
-            enabled: stackCount.value > 1
+            enabled: stackCount.value > 1 && showApplicationsButton.checked
         }
         QQC2.Label {
             Layout.fillWidth: true

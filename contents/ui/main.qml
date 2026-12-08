@@ -19,7 +19,7 @@ PlasmoidItem {
     Layout.fillWidth: Plasmoid.configuration.fillPanel
     Layout.fillHeight: true
     Layout.minimumWidth: menuButton.width + 4 * (iconSlot + itemGap) + divider.width
-        + iconSlot + 3 * barRow.spacing
+        + iconSlot + (Plasmoid.configuration.showApplicationsButton ? 3 : 2) * barRow.spacing
     Layout.preferredWidth: compactWidth
     Layout.maximumWidth: Plasmoid.configuration.fillPanel ? Infinity : compactWidth
     Layout.preferredHeight: 48
@@ -35,7 +35,8 @@ PlasmoidItem {
         : Math.max(4, Plasmoid.configuration.pinnedSlots)
     readonly property int runningVisibleSlots: Math.max(1, Math.min(6, visibleRunningCount()))
     readonly property int compactWidth: menuButton.width + pinnedVisibleSlots * (iconSlot + itemGap)
-        + divider.width + runningVisibleSlots * (iconSlot + itemGap) + 3 * barRow.spacing
+        + divider.width + runningVisibleSlots * (iconSlot + itemGap)
+        + (Plasmoid.configuration.showApplicationsButton ? 3 : 2) * barRow.spacing
     readonly property int menuColumns: Math.max(4, pinnedVisibleSlots)
     readonly property int previewCellWidth: 196
     readonly property int previewCellHeight: 139
@@ -115,7 +116,7 @@ PlasmoidItem {
                 }
                 if (!target || target.x + target.width < pinnedFlick.contentX
                     || target.x > pinnedFlick.contentX + pinnedFlick.width)
-                    target = menuButton
+                    target = menuButton.visible ? menuButton : divider
             } else {
                 target = runningRepeater.itemAt(row)
                 if (!target || !target.shown
@@ -129,6 +130,10 @@ PlasmoidItem {
 
     Connections {
         target: Plasmoid.configuration
+        function onShowApplicationsButtonChanged() {
+            if (!Plasmoid.configuration.showApplicationsButton) appDialog.visible = false
+            bar.scheduleGeometryPublish()
+        }
         function onStackAssignmentsChanged() { bar.loadStackAssignments() }
         function onStackCountChanged() {
             if (bar.activeStack >= Plasmoid.configuration.stackCount)
@@ -720,7 +725,8 @@ PlasmoidItem {
 
         Item {
             id: menuButton
-            width: Math.max(17, Math.min(22, Math.round(bar.iconSlot * 0.52)))
+            visible: Plasmoid.configuration.showApplicationsButton
+            width: visible ? Math.max(17, Math.min(22, Math.round(bar.iconSlot * 0.52))) : 0
             height: parent.height
 
             Rectangle {
@@ -828,7 +834,7 @@ PlasmoidItem {
             id: runningFlick
             onContentXChanged: bar.scheduleGeometryPublish()
             width: Math.max(0, bar.width - menuButton.width - pinnedFlick.width
-                - divider.width - 3 * barRow.spacing)
+                - divider.width - (menuButton.visible ? 3 : 2) * barRow.spacing)
             height: parent.height
             contentWidth: runningRow.width
             contentHeight: height
