@@ -27,7 +27,7 @@ Item {
         ? taskbar.windowCount(runningIndex, taskbar.taskRevision) : 0
     readonly property var player: taskbar.mediaModel.playerForLauncherUrl(
         taskData.LauncherUrlWithoutIcon, taskData.AppPid || 0)
-    property var generatedMenuItems: []
+    property var taskMenuInstance: null
     property bool menuOpen: false
     property bool draggingPinned: false
     property bool pinDragPending: false
@@ -255,20 +255,28 @@ Item {
     }
 
     function openTaskMenu() {
-        for (const item of generatedMenuItems) item.destroy()
-        generatedMenuItems = []
+        if (taskMenuInstance) {
+            const previousMenu = taskMenuInstance
+            taskMenuInstance = null
+            previousMenu.close()
+        }
+        const menu = taskMenuComponent.createObject(button)
+        if (!menu) {
+            menuOpen = false
+            return
+        }
+        taskMenuInstance = menu
         const url = taskData.LauncherUrlWithoutIcon
-        const actions = taskbar.backend.placesActions(url, true, taskMenu)
-            .concat(taskbar.backend.jumpListActions(url, taskMenu))
+        const actions = taskbar.backend.placesActions(url, true, menu)
+            .concat(taskbar.backend.jumpListActions(url, menu))
         for (const action of actions) {
             if (typeof action === "string") continue
-            const item = dynamicActionComponent.createObject(taskMenu, {action: action})
+            const item = dynamicActionComponent.createObject(menu, {action: action})
             if (item) {
-                taskMenu.addMenuItem(item, pinItem)
-                generatedMenuItems.push(item)
+                menu.addMenuItem(item, menu.pinMenuItem)
             }
         }
-        taskMenu.openRelative()
+        menu.openRelative()
     }
 
     Component {
@@ -276,8 +284,11 @@ Item {
         PlasmaExtras.MenuItem {}
     }
 
-    PlasmaExtras.Menu {
+    Component {
+      id: taskMenuComponent
+      PlasmaExtras.Menu {
         id: taskMenu
+        property alias pinMenuItem: pinItem
         visualParent: button
         minimumWidth: button.width
         placement: {
@@ -288,7 +299,13 @@ Item {
             return PlasmaExtras.Menu.TopPosedLeftAlignedPopup
         }
         onStatusChanged: {
-            if (status === PlasmaExtras.Menu.Closed) button.menuOpen = false
+            if (status === PlasmaExtras.Menu.Closed) {
+                if (button.taskMenuInstance === taskMenu) {
+                    button.taskMenuInstance = null
+                    button.menuOpen = false
+                }
+                taskMenu.destroy()
+            }
         }
 
         PlasmaExtras.MenuItem {
@@ -338,5 +355,6 @@ Item {
             text: button.openCount > 1 ? "Chiudi tutte le finestre" : "Chiudi finestra"
             onClicked: button.sourceModel.requestClose(button.sourceModel.makeModelIndex(button.runningIndex))
         }
+    }
     }
 }
