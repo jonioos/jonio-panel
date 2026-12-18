@@ -44,6 +44,20 @@ Item {
     property bool suppressNextClick: false
     property point pinDragStart: Qt.point(0, 0)
 
+    // Animated here: a positioner "add" transition is cut short when a width changes,
+    // leaving the new icon almost transparent.
+    NumberAnimation {
+        id: appear
+        target: button
+        properties: "opacity,scale"
+        from: 0
+        to: 1
+        duration: 170
+        easing.type: Easing.OutCubic
+    }
+    Component.onCompleted: if (!pinned && shown) appear.start()
+    onShownChanged: if (!pinned && shown) appear.restart()
+
     visible: shown
     width: shown ? extent + labelWidth : 0
     height: taskbar.height

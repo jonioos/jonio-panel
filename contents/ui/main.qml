@@ -891,9 +891,6 @@ PlasmoidItem {
                 id: runningRow
                 height: parent.height
                 spacing: bar.itemGap
-                add: Transition {
-                    NumberAnimation { properties: "opacity,scale"; from: 0; to: 1; duration: 170; easing.type: Easing.OutCubic }
-                }
                 move: Transition {
                     // Adaptive icons animate their own width; neighbours must follow it exactly.
                     enabled: !bar.adaptiveTasks
