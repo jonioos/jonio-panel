@@ -47,6 +47,10 @@ KCMUtils.SimpleKCM {
     property var cfg_scopeActivitiesDefault
     property alias cfg_groupApplications: groupApplications.checked
     property var cfg_groupApplicationsDefault
+    property alias cfg_showPinnedRunning: showPinnedRunning.checked
+    property var cfg_showPinnedRunningDefault
+    property alias cfg_runningStyle: runningStyle.currentIndex
+    property var cfg_runningStyleDefault
 
     Kirigami.FormLayout {
         QQC2.CheckBox {
@@ -198,6 +202,24 @@ KCMUtils.SimpleKCM {
             id: groupApplications
             Kirigami.FormData.label: "Finestre:"
             text: "Raggruppa le finestre della stessa applicazione"
+            enabled: !showPinnedRunning.checked
+        }
+        QQC2.CheckBox {
+            id: showPinnedRunning
+            text: "Mostra a destra tutte le finestre, anche delle app fissate"
+        }
+        QQC2.Label {
+            visible: showPinnedRunning.checked
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: "Ogni finestra ha la propria icona a destra del separatore. Le app fissate restano a sinistra."
+        }
+        QQC2.ComboBox {
+            id: runningStyle
+            Kirigami.FormData.label: "Stile finestre aperte:"
+            enabled: showPinnedRunning.checked
+            model: ["Solo icone", "Adattivo: titolo sulla finestra attiva"]
+            Layout.fillWidth: true
         }
         QQC2.Label {
             Layout.fillWidth: true

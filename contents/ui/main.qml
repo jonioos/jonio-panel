@@ -33,9 +33,18 @@ PlasmoidItem {
         ? Math.max(1, Math.min(12, pinnedStackOrder().length,
             Math.floor((Screen.width - menuButton.width - divider.width - 2 * iconSlot) / (iconSlot + itemGap))))
         : Math.max(4, Plasmoid.configuration.pinnedSlots)
-    readonly property int runningVisibleSlots: Math.max(1, Math.min(6, visibleRunningCount()))
+    readonly property bool splitWindows: Plasmoid.configuration.showPinnedRunning
+    readonly property bool adaptiveTasks: splitWindows && Plasmoid.configuration.runningStyle === 1
+    readonly property int maxLabelWidth: 160
+    readonly property int runningSlotLimit: splitWindows
+        ? Math.max(1, Math.min(16, Math.floor((Screen.width - menuButton.width - divider.width
+            - pinnedVisibleSlots * (iconSlot + itemGap)
+            - (adaptiveTasks ? maxLabelWidth : 0)) / (iconSlot + itemGap))))
+        : 6
+    readonly property int runningVisibleSlots: Math.max(1, Math.min(runningSlotLimit, visibleRunningCount()))
     readonly property int compactWidth: menuButton.width + pinnedVisibleSlots * (iconSlot + itemGap)
         + divider.width + runningVisibleSlots * (iconSlot + itemGap)
+        + (adaptiveTasks ? maxLabelWidth : 0)
         + (Plasmoid.configuration.showApplicationsButton ? 3 : 2) * barRow.spacing
     readonly property int menuColumns: Math.max(4, pinnedVisibleSlots)
     readonly property int previewCellWidth: 196
@@ -104,7 +113,7 @@ PlasmoidItem {
 
             const url = tasksModel.data(index, TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon)
             let target = null
-            if (isPinned(url)) {
+            if (isPinned(url) && !splitWindows) {
                 const launcher = tasksModel.launcherPosition(url)
                 for (let i = 0; i < pinnedRepeater.count; ++i) {
                     const item = pinnedRepeater.itemAt(i)
@@ -326,7 +335,7 @@ PlasmoidItem {
             const idx = tasksModel.makeModelIndex(i)
             if ((tasksModel.data(idx, TaskManager.AbstractTasksModel.IsWindow)
                 || tasksModel.data(idx, TaskManager.AbstractTasksModel.IsGroupParent))
-                && !isPinned(tasksModel.data(idx, TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon))) ++count
+                && (splitWindows || !isPinned(tasksModel.data(idx, TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon)))) ++count
         }
         return count
     }
@@ -337,19 +346,20 @@ PlasmoidItem {
         return url && tasksModel.launcherPosition(url) >= 0
     }
 
-    function runningIndexFor(url) {
-        if (!url) return -1
+    function runningRowsFor(url, revision) {
+        const rows = []
+        if (!url) return rows
         const launcherPosition = tasksModel.launcherPosition(url)
-        if (launcherPosition < 0) return -1
+        if (launcherPosition < 0) return rows
         for (let i = 0; i < tasksModel.count; ++i) {
             const idx = tasksModel.makeModelIndex(i)
             if ((tasksModel.data(idx, TaskManager.AbstractTasksModel.IsWindow)
                 || tasksModel.data(idx, TaskManager.AbstractTasksModel.IsGroupParent))
                 && tasksModel.launcherPosition(tasksModel.data(idx, TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon)) === launcherPosition) {
-                return i
+                rows.push(i)
             }
         }
-        return -1
+        return rows
     }
 
     function isTaskActive(row) {
@@ -364,6 +374,7 @@ PlasmoidItem {
             openPreview(previewAnchor, row)
             return
         }
+        dismissPreview()
         if (tasksModel.data(idx, TaskManager.AbstractTasksModel.IsActive)) {
             tasksModel.requestToggleMinimized(idx)
         } else {
@@ -372,10 +383,13 @@ PlasmoidItem {
     }
 
     function activatePinned(url, launcherRow) {
-        const row = runningIndexFor(url)
-        if (row >= 0) {
-            activateTask(row)
+        const rows = runningRowsFor(url)
+        if (rows.length > 1) {
+            openPreview(previewAnchor, rows[0])
+        } else if (rows.length === 1) {
+            activateTask(rows[0])
         } else {
+            dismissPreview()
             tasksModel.requestActivate(tasksModel.makeModelIndex(launcherRow))
         }
     }
@@ -426,6 +440,13 @@ PlasmoidItem {
         return true
     }
 
+    function revealRunning(item) {
+        if (item.x + item.width > runningFlick.contentX + runningFlick.width)
+            runningFlick.contentX = item.x + item.width - runningFlick.width
+        if (item.x < runningFlick.contentX)
+            runningFlick.contentX = item.x
+    }
+
     function windowCount(row, revision) {
         if (row < 0) return 0
         const idx = tasksModel.makeModelIndex(row)
@@ -436,6 +457,19 @@ PlasmoidItem {
     function closeTask(row) {
         if (row < 0) return
         tasksModel.requestClose(tasksModel.makeModelIndex(row))
+    }
+
+    // A pinned icon previews every window of its app, a window icon only its own.
+    function previewRows(anchor, row) {
+        if (anchor && anchor.pinned) {
+            const rows = runningRowsFor(anchor.taskData.LauncherUrlWithoutIcon)
+            if (rows.length) return rows
+        }
+        return [row]
+    }
+
+    function previewItemsForRows(rows) {
+        return rows.reduce((entries, row) => entries.concat(previewItemsForRow(row)), [])
     }
 
     function previewItemsForRow(row) {
@@ -461,6 +495,10 @@ PlasmoidItem {
     }
 
     function previewRowForSource() {
+        // Ungrouped windows share the same launcher URL: follow the hovered icon instead.
+        if (tasksModel.groupMode === TaskManager.TasksModel.GroupDisabled && previewAnchor) {
+            if (!previewAnchor.pinned) return previewAnchor.taskIndex
+        }
         if (previewSourceUrl === "" && previewRow >= 0 && previewRow < tasksModel.count)
             return previewRow
         for (let i = 0; i < tasksModel.count; ++i) {
@@ -480,24 +518,25 @@ PlasmoidItem {
             dismissPreview()
             return
         }
-        const entries = previewItemsForRow(row)
+        const rows = previewRows(previewAnchor, row)
+        const entries = previewItemsForRows(rows)
         if (entries.length === 0) {
             // Closing a window is asynchronous; keep the remaining cards until the model settles.
             if (previewClosingIds.length === 0) dismissPreview()
             return
         }
         previewRow = row
-        previewClosingIds = previewClosingIds.filter(id => {
-            const parentIndex = tasksModel.makeModelIndex(row)
+        previewClosingIds = previewClosingIds.filter(id => rows.some(current => {
+            const parentIndex = tasksModel.makeModelIndex(current)
             const grouped = tasksModel.data(parentIndex, TaskManager.AbstractTasksModel.IsGroupParent)
             const count = grouped ? tasksModel.rowCount(parentIndex) : 1
             for (let i = 0; i < count; ++i) {
-                const idx = grouped ? tasksModel.makeModelIndex(row, i) : parentIndex
+                const idx = grouped ? tasksModel.makeModelIndex(current, i) : parentIndex
                 const ids = tasksModel.data(idx, TaskManager.AbstractTasksModel.WinIdList) || []
                 if (ids.length && String(ids[0]) === id) return true
             }
             return false
-        })
+        }))
         const changed = entries.length !== previewEntries.length
             || entries.some((entry, i) => String(entry.winId) !== String(previewEntries[i].winId)
                 || entry.title !== previewEntries[i].title
@@ -538,7 +577,7 @@ PlasmoidItem {
         }
         taskBackend.cancelHighlightWindows()
         previewClosingIds = []
-        const entries = previewItemsForRow(row)
+        const entries = previewItemsForRows(previewRows(anchor, row))
         if (entries.length === 0) return
         previewCloseTimer.stop()
         previewRefreshTimer.stop()
@@ -574,8 +613,13 @@ PlasmoidItem {
     }
 
     function previewIndexForEntry(entry) {
-        const row = previewRowForSource()
+        let row = previewRowForSource()
         if (row < 0) return null
+        if (entry.winId !== undefined) {
+            const match = previewRows(previewAnchor, row).find(current =>
+                previewItemsForRow(current).some(item => String(item.winId) === String(entry.winId)))
+            if (match !== undefined) row = match
+        }
         const parentIndex = tasksModel.makeModelIndex(row)
         const grouped = tasksModel.data(parentIndex, TaskManager.AbstractTasksModel.IsGroupParent)
         if (!grouped) return parentIndex
@@ -615,7 +659,7 @@ PlasmoidItem {
         id: tasksModel
         property bool launchersReady: false
         sortMode: TaskManager.TasksModel.SortManual
-        groupMode: Plasmoid.configuration.groupApplications
+        groupMode: Plasmoid.configuration.groupApplications && !bar.splitWindows
             ? TaskManager.TasksModel.GroupApplications : TaskManager.TasksModel.GroupDisabled
         separateLaunchers: true
         hideActivatedLaunchers: false
@@ -837,6 +881,7 @@ PlasmoidItem {
                 - divider.width - (menuButton.visible ? 3 : 2) * barRow.spacing)
             height: parent.height
             contentWidth: runningRow.width
+            onContentWidthChanged: if (!moving) returnToBounds()
             contentHeight: height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -850,6 +895,8 @@ PlasmoidItem {
                     NumberAnimation { properties: "opacity,scale"; from: 0; to: 1; duration: 170; easing.type: Easing.OutCubic }
                 }
                 move: Transition {
+                    // Adaptive icons animate their own width; neighbours must follow it exactly.
+                    enabled: !bar.adaptiveTasks
                     NumberAnimation { properties: "x"; duration: 180; easing.type: Easing.OutCubic }
                 }
                 Repeater {
@@ -1091,7 +1138,8 @@ PlasmoidItem {
     PlasmaCore.Dialog {
         id: previewDialog
         type: PlasmaCore.Dialog.PopupMenu
-        flags: Qt.WindowStaysOnTopHint
+        // Taking focus would deactivate the hovered window and collapse its adaptive title.
+        flags: Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
         hideOnWindowDeactivate: false
         location: Plasmoid.location
         visualParent: bar.previewAnchor

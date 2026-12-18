@@ -48,10 +48,11 @@ Jonio Panel riunisce le app che usi ogni giorno a sinistra del separatore e le f
 | **Finestre e anteprime** | Le app aperte mostrano indicatori e miniature; puoi attivare, ripristinare o chiudere una finestra dall'anteprima. |
 | **Menu applicazioni** | Una griglia ricercabile permette di avviare un'app o fissarla nello stack corrente. |
 | **Azioni rapide** | Il menu contestuale espone le azioni supportate dall'app, come percorsi di Dolphin o controlli multimediali. |
+| **Finestre a destra** | Su richiesta, anche le app fissate mostrano ogni finestra a destra del separatore, a icone oppure in modalità adattiva con il titolo di quella attiva. |
 | **Più monitor** | Puoi mostrare tutte le finestre insieme oppure aggiungere un'istanza del widget a ogni pannello e filtrarla per monitor. |
 
 > [!TIP]
-> Gli stack organizzano le **app fissate**. Le finestre aperte continuano a comparire nella sezione dopo il separatore.
+> Gli stack organizzano le **app fissate**. Le finestre aperte compaiono nella sezione dopo il separatore.
 
 ## Installazione
 
@@ -108,6 +109,7 @@ Apri **Configura Jonio Panel** dal menu contestuale nello spazio vuoto del widge
 - **Stack:** scegli da 4 a 12 posizioni visibili e da 1 a 8 stack.
 - **Indicatori:** barretta, pallino o un pallino per ogni finestra, con colore del tema o personalizzato.
 - **Finestre:** scegli se raggruppare quelle della stessa applicazione.
+- **Finestre a destra:** mostra ogni finestra con la propria icona, anche per le app fissate. Lo stile **Solo icone** mantiene la barra compatta; lo stile **Adattivo** allunga l'icona della finestra attiva e ne rivela il titolo con un'animazione.
 
 </details>
 

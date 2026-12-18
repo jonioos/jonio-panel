@@ -1,5 +1,6 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.private.mpris as Mpris
@@ -18,13 +19,20 @@ Item {
         ? Boolean(taskData.IsLauncher)
             && taskbar.stackFor(taskData.LauncherUrlWithoutIcon) === taskbar.activeStack
         : (Boolean(taskData.IsWindow) || Boolean(taskData.IsGroupParent))
-            && !taskbar.isPinned(taskData.LauncherUrlWithoutIcon)
-    readonly property int runningIndex: pinned ? taskbar.runningIndexFor(taskData.LauncherUrlWithoutIcon) : taskIndex
+            && (taskbar.splitWindows || !taskbar.isPinned(taskData.LauncherUrlWithoutIcon))
+    readonly property var runningRows: pinned
+        ? taskbar.runningRowsFor(taskData.LauncherUrlWithoutIcon, taskbar.taskRevision) : [taskIndex]
+    readonly property int runningIndex: runningRows.length ? runningRows[0] : -1
     readonly property bool running: runningIndex >= 0
-    readonly property bool active: running && taskbar.isTaskActive(runningIndex)
+    readonly property bool active: runningRows.some(row => taskbar.isTaskActive(row))
     readonly property int extent: taskbar.iconSlot
-    readonly property int openCount: running
-        ? taskbar.windowCount(runningIndex, taskbar.taskRevision) : 0
+    readonly property int openCount: runningRows.reduce((total, row) =>
+        total + taskbar.windowCount(row, taskbar.taskRevision), 0)
+    readonly property bool labelShown: !pinned && shown && active && taskbar.adaptiveTasks
+    readonly property real labelTarget: labelShown
+        ? Math.min(taskbar.maxLabelWidth, Math.ceil(label.implicitWidth) + 8) : 0
+    property real labelWidth: labelTarget
+    Behavior on labelWidth { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
     readonly property var player: taskbar.mediaModel.playerForLauncherUrl(
         taskData.LauncherUrlWithoutIcon, taskData.AppPid || 0)
     property var taskMenuInstance: null
@@ -37,12 +45,16 @@ Item {
     property point pinDragStart: Qt.point(0, 0)
 
     visible: shown
-    width: shown ? extent : 0
+    width: shown ? extent + labelWidth : 0
     height: taskbar.height
     onXChanged: if (taskbar) taskbar.scheduleGeometryPublish()
     onYChanged: if (taskbar) taskbar.scheduleGeometryPublish()
     onVisibleChanged: if (taskbar) taskbar.scheduleGeometryPublish()
-    onWidthChanged: if (taskbar) taskbar.scheduleGeometryPublish()
+    onWidthChanged: {
+        if (!taskbar) return
+        taskbar.scheduleGeometryPublish()
+        if (labelShown) taskbar.revealRunning(button)
+    }
     z: draggingPinned ? 20 : 0
     transform: Translate {
         x: !button.pinned ? 0 : button.draggingPinned
@@ -56,8 +68,8 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(button.extent - 2, button.height - 4)
-        height: width
+        height: Math.min(button.extent - 2, button.height - 4)
+        width: height + button.labelWidth
         radius: 4
         color: Kirigami.Theme.highlightColor
         opacity: button.draggingPinned ? 0.36
@@ -68,10 +80,32 @@ Item {
     }
 
     Kirigami.Icon {
-        anchors.centerIn: parent
+        x: (button.extent - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
         width: Math.min(button.taskbar.plasmoid.configuration.iconSize, button.height - 10)
         height: width
         source: button.taskData.decoration
+    }
+
+    Item {
+        x: button.extent
+        width: button.labelWidth
+        height: parent.height
+        visible: width > 0
+        clip: true
+
+        PlasmaComponents3.Label {
+            id: label
+            anchors.verticalCenter: parent.verticalCenter
+            // Fixed to the final size, so the text is uncovered instead of re-elided each frame.
+            width: Math.min(implicitWidth, button.taskbar.maxLabelWidth - 8)
+            text: button.taskData.display || button.taskData.AppName || ""
+            textFormat: Text.PlainText
+            maximumLineCount: 1
+            elide: Text.ElideRight
+            opacity: button.labelShown ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+        }
     }
 
     Row {
@@ -207,6 +241,8 @@ Item {
         }
 
         onClicked: mouse => {
+            // A pending hover must not bring the preview back right after the click.
+            hoverPreviewTimer.stop()
             if (button.suppressNextClick) {
                 button.suppressNextClick = false
                 return
@@ -215,7 +251,7 @@ Item {
                 button.showContextMenu()
             } else if (mouse.button === Qt.MiddleButton) {
                 if (button.running) {
-                    button.sourceModel.requestClose(button.sourceModel.makeModelIndex(button.runningIndex))
+                    button.closeWindows()
                 }
             } else if (button.pinned) {
                 button.taskbar.previewAnchor = button
@@ -245,6 +281,12 @@ Item {
         id: contextOpenTimer
         interval: 100
         onTriggered: button.openTaskMenu()
+    }
+
+    function closeWindows() {
+        // Persistent indexes are not needed: closing from the last row keeps earlier rows valid.
+        for (const row of Array.from(runningRows).reverse())
+            sourceModel.requestClose(sourceModel.makeModelIndex(row))
     }
 
     function showContextMenu() {
@@ -315,10 +357,12 @@ Item {
         }
         PlasmaExtras.MenuItem {
             id: pinItem
-            icon: button.pinned ? "list-remove" : "list-add"
-            text: button.pinned ? "Rimuovi dalle app fissate" : "Fissa alla barra"
+            readonly property bool alreadyPinned: button.pinned
+                || Boolean(button.taskbar.isPinned(button.taskData.LauncherUrlWithoutIcon))
+            icon: alreadyPinned ? "list-remove" : "list-add"
+            text: alreadyPinned ? "Rimuovi dalle app fissate" : "Fissa alla barra"
             onClicked: {
-                if (button.pinned) {
+                if (alreadyPinned) {
                     button.taskbar.unpinLauncher(button.taskData.LauncherUrlWithoutIcon)
                 } else {
                     button.taskbar.pinLauncher(button.taskData.LauncherUrlWithoutIcon)
@@ -353,7 +397,7 @@ Item {
             visible: button.running
             icon: "window-close"
             text: button.openCount > 1 ? "Chiudi tutte le finestre" : "Chiudi finestra"
-            onClicked: button.sourceModel.requestClose(button.sourceModel.makeModelIndex(button.runningIndex))
+            onClicked: button.closeWindows()
         }
     }
     }
