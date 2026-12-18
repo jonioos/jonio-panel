@@ -36,6 +36,8 @@ PlasmoidItem {
     readonly property bool splitWindows: Plasmoid.configuration.showPinnedRunning
     readonly property bool adaptiveTasks: splitWindows && Plasmoid.configuration.runningStyle === 1
     readonly property int maxLabelWidth: 160
+    // Last window focused among this bar's own: it keeps its title while focus is elsewhere.
+    property string lastActiveWindow: ""
     readonly property int runningSlotLimit: splitWindows
         ? Math.max(1, Math.min(16, Math.floor((Screen.width - menuButton.width - divider.width
             - pinnedVisibleSlots * (iconSlot + itemGap)

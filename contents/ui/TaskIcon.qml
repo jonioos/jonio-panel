@@ -28,7 +28,16 @@ Item {
     readonly property int extent: taskbar.iconSlot
     readonly property int openCount: runningRows.reduce((total, row) =>
         total + taskbar.windowCount(row, taskbar.taskRevision), 0)
-    readonly property bool labelShown: !pinned && shown && active && taskbar.adaptiveTasks
+    readonly property string windowKey: !pinned && taskData.WinIdList && taskData.WinIdList.length
+        ? String(taskData.WinIdList[0]) : ""
+    readonly property bool current: active || (windowKey !== ""
+        && windowKey === taskbar.lastActiveWindow && !taskData.IsMinimized)
+    readonly property bool labelShown: !pinned && shown && current && taskbar.adaptiveTasks
+    function rememberActive() {
+        if (active && windowKey !== "") taskbar.lastActiveWindow = windowKey
+    }
+    onActiveChanged: rememberActive()
+    onWindowKeyChanged: rememberActive()
     readonly property real labelTarget: labelShown
         ? Math.min(taskbar.maxLabelWidth, Math.ceil(label.implicitWidth) + 8) : 0
     property real labelWidth: labelTarget
@@ -55,7 +64,10 @@ Item {
         duration: 170
         easing.type: Easing.OutCubic
     }
-    Component.onCompleted: if (!pinned && shown) appear.start()
+    Component.onCompleted: {
+        rememberActive()
+        if (!pinned && shown) appear.start()
+    }
     onShownChanged: if (!pinned && shown) appear.restart()
 
     visible: shown
@@ -87,7 +99,7 @@ Item {
         radius: 4
         color: Kirigami.Theme.highlightColor
         opacity: button.draggingPinned ? 0.36
-            : (button.active ? 0.24 : (pointer.containsMouse ? 0.14 : 0))
+            : (button.active || button.labelShown ? 0.24 : (pointer.containsMouse ? 0.14 : 0))
         Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         scale: button.draggingPinned ? 1.12 : 1
         Behavior on scale { NumberAnimation { duration: 100 } }
