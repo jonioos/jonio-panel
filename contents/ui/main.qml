@@ -1244,6 +1244,7 @@ PlasmoidItem {
                         anchors.top: parent.top
                         anchors.topMargin: 4
                         height: 20
+                        verticalAlignment: Text.AlignVCenter
                         text: modelData.title
                         elide: Text.ElideRight
                     }
