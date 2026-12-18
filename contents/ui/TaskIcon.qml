@@ -123,8 +123,11 @@ Item {
     }
 
     Row {
-        visible: button.running || opacity > 0
-        opacity: button.running ? 1 : 0
+        // With one icon per window an indicator would always count one: only pinned apps keep it.
+        readonly property bool indicated: button.running
+            && (button.pinned || !button.taskbar.splitWindows)
+        visible: indicated || opacity > 0
+        opacity: indicated ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 170 } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
